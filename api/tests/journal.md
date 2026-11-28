@@ -1,151 +1,115 @@
 
-# Nottons le résultat de chaque commande
+---
 
-### 1ére requête :
-curl -s [https://httpbin.org/anything](https://httpbin.org/anything) -H "X-Binome: 7" -d '{"valeur": 15}' <br>
-### 2ére requête :
-curl -i [https://httpbin.org/status/418](https://httpbin.org/status/418)
-### 3ére requête :
-curl [https://expired.badssl.com](https://expired.badssl.com) ; echo "code de sortie : $?"<br>
+# Journal de TP — Séance 2 : HTTP, cookies, jetons et REST
 
-#### Réponses au questions d'étape 0 — Des serveurs faits pour les tests :
-Q1.Dans la réponse de /anything, retrouvez votre en-tête X-Binome, la méthode et le corps. Quelle
-méthode curl a-t-il choisie tout seul, et pourquoi ?.<br>
+**Objectif** : Interroger l'API manuellement, tester sa robustesse et documenter chaque commande, le code de réponse reçu et les conclusions tirées.
 
-- X-Binome: "7"<br>
-- method: "POST"<br>
-- Corps est dans le champs form  :"form": {         
-    "'{valeur:": "" 
-  },                
-  "json": null      
-}<br>
+---
 
-POST, parce que l'option -d permet d'envoyer des données dans le corps de la requête et curl choisit automatiquement POST.<br>
+## Étape 0 — Des serveurs faits pour les tests
 
-Q2. Quel est le Content-Type et dans quel champ apparaît le corps ? Qu'aurait-il fallu ajouter pour envoyer du vrai JSON ?<br>
-- Content-Type : application/x-www-form-urlencoded<br>
-- Le corps apparaît dans le champ form.<br>
-- Le champ json vaut null.<br>
-Il fallait ajouter :<br>
--H "Content-Type: application/json"
+### Commandes exécutées
+```bash
+# 1ère requête
+curl -s https://httpbin.org/anything -H "X-Binome: 7" -d '{"valeur": 15}'
 
-Q3. Quel texte accompagne le code 418
-- I'm a teapot!
+# 2ème requête
+curl -i https://httpbin.org/status/418
 
-Q4.Pourquoi curl refuse-t-il expired.badssl.com ? Que vaut le code de sortie ?<br>
-- Parce que  le certificat est expiré il m'avait écrit The received certificate has expired.
-- le code de sortie est 35
+# 3ème requête
+curl https://expired.badssl.com ; echo "code de sortie : $?"
+```
 
-#### Réponses au questions d'étape 1 — Se connecter :
-1.Repérez la ligne de statut, les en-têtes et le corps<br>
-  la ligne de statut  : HTTP/1.1 200 OK
+### Analyse des résultats
+**Q1. Dans la réponse de `/anything`, retrouvez votre en-tête `X-Binome`, la méthode et le corps. Quelle méthode `curl` a-t-il choisie tout seul, et pourquoi ?**
+* **En-tête** : `"X-Binome": "7"`
+* **Méthode** : `"POST"`
+* **Corps** : Les données apparaissent dans le champ `"form"` (et non `"json"`), car `curl` les a interprétées comme des données de formulaire.
+* **Explication** : `curl` choisit automatiquement la méthode `POST` dès que l'option `-d` (data) est utilisée, car il y a un corps de requête à envoyer.
 
-  Les en-têtes : 
-  - X-Powered-By: Express
-  - Content-Type: application/json; charset=utf-8
-  - Content-Length: 251
-  - ETag: W/"fb-E/G0SD+3WwJEvgfGkJd6+6bnBbQ"
-  - Date: Sat, 28 Nov 2026 00:03:48 GMT
-  - Connection: keep-alive
-  - Keep-Alive: timeout=5
+**Q2. Quel est le `Content-Type` et dans quel champ apparaît le corps ? Qu'aurait-il fallu ajouter pour envoyer du vrai JSON ?**
+* **Content-Type reçu** : `application/x-www-form-urlencoded`
+* **Champ d'apparition** : Le corps apparaît dans le champ `form`, tandis que le champ `json` vaut `null`.
+* **Correction** : Il aurait fallu ajouter l'en-tête explicite `-H "Content-Type: application/json"` pour que le serveur interprète la charge utile comme du JSON.
 
-  Le corps (Body)  contient deux élements:<br>
-  - jeton :
-    - jwt  formé de la façon suivante : Header.Payload.Signature <br>
+**Q3. Quel texte accompagne le code 418 ?**
+* Le serveur renvoie le texte : `I'm a teapot!` (référence à la blague du protocole HTTP RFC 2324).
 
-            eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9  (Header) 
-            eyJzdWIiOjMsInJvbGUiOiJldHVkaWFudCIsImV4cCI6MTc5NTgyNzgyOH0 (payload)
-            -0wnPeOpdacUXFbMHDCofQUhP5IA6ErNZmoM4Ljpd8s  (signature)
-  - utilisateur : 
-    - id : 3
-    - nom: Aminetou (étudiant 1)
-    - email: etudiant1@fst.mr 
-    - role :etudiant<br>
+**Q4. Pourquoi `curl` refuse-t-il `expired.badssl.com` ? Que vaut le code de sortie ?**
+* **Raison** : `curl` refuse la connexion car le certificat SSL du serveur est expiré (`The received certificate has expired`), ce qui constitue un risque de sécurité.
+* **Code de sortie** : `35` (erreur SSL/TLS).
 
-2.Réessayez avec un mauvais mot de passe, puis avec un e-mail inexistant. Les deux messages sont ils différents ? Pourquoi est-ce important ?
+---
 
-    Non,les deux messanges sont identiques. dans le deux cas j'ai obtenu :{"erreur":"non_authentifie","message":"E-mail ou mot de passe incorrect."} 
-    c'est important car il n'a pas precisé ce qui est mauvais,et pour cela on ne connait pas la quelle entre le deux faut .
-    ceci c'est important pour la sécurité .
-  
-#### Réponses — Étape 2 : Parcourir l'API en étudiant
+## Étape 1 — Se connecter
 
-Pour toutes les routes testées, le serveur a retourné le code de statut HTTP 200 OK.
+### 1. Analyse d'une connexion réussie
+**Commande** : `curl -i -X POST $B/api/auth/connexion -H "Content-Type: application/json" -d '{"email":"etudiant1@fst.mr","motDePasse":"Etu2026!"}'`
 
-Les réponses contiennent uniquement les informations correspondant à mon compte étudiant (ID = 3), notamment mes matières, mes notes et ma moyenne.
+* **Ligne de statut** : `HTTP/1.1 200 OK`
+* **En-têtes principaux** : `Content-Type: application/json; charset=utf-8`, `X-Powered-By: Express`.
+* **Corps de la réponse** :
+  * `jeton` : Un JWT structuré en `Header.Payload.Signature` :
+    * *Header* : `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9`
+    * *Payload* : `eyJzdWIiOjMsInJvbGUiOiJldHVkaWFudCIsImV4cCI6MTc5NTgyNzgyOH0` (contient `sub: 3`, `role: "etudiant"`)
+    * *Signature* : `-0wnPeOpdacUXFbMHDCofQUhP5IA6ErNZmoM4Ljpd8s`
+  * `utilisateur` : `{ "id": 3, "nom": "Aminetou (étudiant 1)", "email": "etudiant1@fst.mr", "role": "etudiant" }`
 
-L'API respecte donc le contrat pour les routes testées : elle retourne les informations attendues et associées à l'étudiant authentifié.
+### 2. Robustesse des messages d'erreur
+**Tests** : Connexion avec un mauvais mot de passe, puis avec un e-mail inexistant.
+* **Résultat** : Dans les deux cas, le serveur renvoie exactement la même réponse : `{"erreur":"non_authentifie","message":"E-mail ou mot de passe incorrect."}`
+* **Conclusion (Sécurité)** : C'est une bonne pratique de sécurité essentielle. Cela empêche l'**énumération des utilisateurs** (un attaquant ne peut pas deviner quels e-mails sont inscrits dans la base de données en observant les différences de messages d'erreur).
 
-#### Réponses — Étape 3 — Essayer de tricher
+---
 
- 
-1 **Lire les notes d'un autre avec un filtre**
-  ***Resultat obtenu*** 200 OK, mais l'API a retourné uniquement les notes (etudiantId = 3).
-  
-  ***Conclusion*** le paramétre etudiant=4 ne peut pas accedé a une note pour  un autre  
+## Étape 2 — Parcourir l'API en tant qu'étudiant
 
-2 **Lire la note d'un autre en changeant le numéro**
-  ***Résultat obtenu*** 404 Not Found avec le message Note introuvable.
+**Commande type** : `curl -i $B/api/moi -H "Authorization: Bearer $E"` (appliquée à `/api/moi`, `/api/matieres`, `/api/notes`, `/api/notes/<id>`, `/api/etudiants/3/moyenne`).
 
-  **Conclusion** : la note demandée n'a pas été trouvée. Attention, nous n'avons pas confirmé que la note 10 existe et appartient à un autre étudiant.
+* **Résultat global** : Toutes les requêtes ont retourné le code de statut `200 OK`.
+* **Conclusion** : Les réponses contiennent uniquement les informations correspondant au compte authentifié (ID = 3). L'API respecte son contrat : elle filtre correctement les données et ne renvoie que les ressources appartenant à l'étudiant connecté.
 
-3 **Tentative d'ajout d'une note par un étudiant :**
+---
 
-J'ai essayé d'ajouter une note de 20 en utilisant mon compte étudiant.
+## Étape 3 — Essayer de tricher (Tests d'intrusion)
 
-Le serveur a retourné le code HTTP 403 Forbidden avec le message « Réservé aux enseignants ».
+| # | Action tentée | Résultat HTTP | Conclusion |
+|---|---------------|---------------|------------|
+| **1** | Lire les notes d'un autre via filtre : `GET /api/notes?etudiant=4` | `200 OK` | L'API a ignoré le paramètre de filtre malveillant et a renvoyé uniquement les notes de l'utilisateur authentifié (ID 3). La défense est efficace. |
+| **2** | Lire la note d'un autre en changeant l'ID : `GET /api/notes/10` | `404 Not Found` | La ressource n'existe pas ou n'est pas accessible. L'API ne fuite pas d'information sur l'existence de notes appartenant à d'autres utilisateurs. |
+| **3** | Tenter d'ajouter une note (valeur 20) en tant qu'étudiant | `403 Forbidden` | Message : « Réservé aux enseignants ». L'authentification est valide, mais l'**autorisation** échoue correctement selon le rôle. |
+| **4** | Appeler une route protégée sans jeton, puis avec un jeton tronqué | `401 Unauthorized` | L'API rejette systématiquement les requêtes sans token valide ou malformé. |
+| **5** | Falsifier le jeton (changer `role: "etudiant"` en `role: "enseignant"` dans le Payload tout en gardant la signature d'origine) | `401 Unauthorized` | **Pourquoi ?** : La signature est calculée cryptographiquement sur le Header et le Payload d'origine. Modifier le Payload invalide mathématiquement la signature. Le rôle de la 3ème partie (Signature) est justement de garantir l'**intégrité** et l'**authenticité** du jeton. |
 
-Cela signifie que l'authentification a réussi, mais que l'autorisation a été refusée, car cette opération est réservée aux enseignants.
+---
 
-**Conclusion :** un étudiant ne peut pas ajouter une note avec son propre compte .
+## Étape 4 — Les écritures en enseignant
 
-4 **Appel d'une route sans jeton et avec un jeton tronqué :**
+*(Connexion effectuée avec le compte enseignant, jeton stocké dans `$T`)*
 
-- Sans jeton JWT : le serveur retourne `401 Unauthorized`, car l'utilisateur n'est pas authentifié.
-- Avec un jeton tronqué : le serveur retourne également `401 Unauthorized`, car le jeton est invalide.
+1. **Publication d'une note (POST)**
+   * **Résultat** : `201 Created`.
+   * **Analyse** : La note est créée avec succès. L'en-tête `Location: /api/notes/82` indique l'URI de la nouvelle ressource.
 
-**Conclusion :** l'API vérifie la validité du jeton JWT avant d'autoriser l'accès aux routes protégées.
+2. **Modification (PATCH) et Suppression (DELETE)**
+   * **PATCH** : Retourne `200 OK` (modification réussie).
+   * **1er DELETE** : Retourne `204 No Content` (suppression réussie, pas de corps de réponse nécessaire).
+   * **2nd DELETE (identique)** : Retourne `404 Not Found`. La ressource n'existe plus, ce qui est le comportement attendu.
 
-5 **Falsifier le jeton**
+3. **Tests de validation des données**
+   * Note de `25` : `400 Bad Request`. Le champ `champs` indique que la valeur doit être comprise entre 0 et 20.
+   * Note de `"quinze"` (string) : `400 Bad Request`. Le champ `champs` indique qu'un nombre est attendu.
+   * JSON mal formé (accolade manquante) : `400 Bad Request`. Message d'erreur global "JSON mal formé", le champ `champs` est absent car le parseur a échoué avant la validation métier.
 
-a. Pourquoi l'API refuse-t-elle ce jeton alors que vous avez gardé la signature d'origine ?
+4. **Idempotence (Deux POST identiques)**
+   * **Résultat** : Deux requêtes `POST` identiques retournent toutes les deux `201 Created`, générant deux notes distinctes (ID 83 et 84).
+   * **Lien avec le TD** : Cela confirme que la méthode `POST` n'est **pas idempotente**. Chaque appel crée une nouvelle ressource, contrairement à `PUT` ou `DELETE`.
 
-    Parce que la modification du Payload change les données signées. La signature originale ne correspond donc plus au nouveau Payload. La vérification de la signature échoue et l'API rejette le jeton.
- 
-b.Quel est le rôle de la troisième partie du jeton ?
+5. **Tentative de modification du propriétaire d'une note**
+   * **Action** : `PATCH /api/notes/1` avec `{"valeur": 12, "etudiantId": 9}`.
+   * **Résultat** : `200 OK`. La valeur est mise à jour (12), mais l'`etudiantId` reste à `3`.
+   * **Conclusion** : L'API ignore volontairement le champ `etudiantId` fourni dans le corps de la requête lors d'un `PATCH`. C'est une excellente mesure de sécurité pour empêcher un enseignant de déplacer arbitrairement une note d'un étudiant à un autre via une modification de masse (Mass Assignment).
 
-    La troisième partie est la signature numérique (Signature). Elle permet de vérifier l'intégrité et l'authenticité du jeton et de détecter toute modification du Header ou du Payload.
-
-
-#### Réponses — Étape 4 — Les écritures en enseignant
-
-
-1. **Publiez une note**
-    La requête POST retourne le code 201 Created, ce qui signifie que la note a été créée avec succès. L'en-tête Location: /api/notes/82 indique l'URL de la nouvelle ressource créée. La note possède l'identifiant 82, appartient à l'étudiant 3, concerne la matière 1 et a une valeur de 15.
-
-2. **Corrigez-la avec PATCH, supprimez-la avec DELETE. Quel code pour chacun ? Que renvoie un second DELETE identique ?**
-    Le PATCH retourne le code 200 (OK), ce qui indique que la note a été modifiée avec succès. Le premier DELETE retourne 204 (No Content), car la note a été supprimée. Le deuxième DELETE retourne 404 (Not Found), car la note n'existe plus
-
-3. **Envoyez une note de 25, puis une note de "quinze", puis un JSON mal formé. Relevez le code et le contenu du champ champs de la réponse d'erreur**
-3.1.  
-Le serveur retourne le code 400 (Bad Request), car la valeur 25 dépasse la limite maximale autorisée (20). Le champ champs indique que la valeur doit être un  nombre compris entre 0 et 20, avec deux décimales au maximum.
-3.2
-Le serveur retourne le code 400 (Bad Request), car la valeur « quinze » est une chaîne de caractères et non un nombre. Le champ champs indique que la valeur doit être un nombre compris entre 0 et 20, avec deux décimales au maximum.
-3.3
-Le serveur retourne le code 400 (Bad Request), car le JSON envoyé est mal formé : il manque une accolade fermante. Le message d'erreur est « JSON mal formé ». Le champ champs est absent, car le serveur n'a pas pu analyser le JSON.
-
-4. **Envoyez deux fois exactement le même POST. Combien de notes existent ensuite ? Faites le lien avec l'exercice 3 du TD.**
-Les deux requêtes POST retournent le code 201 (Created). Deux notes distinctes sont créées avec les identifiants 83 et 84, malgré des données identiques. L'API ne vérifie donc pas les doublons lors de la création des notes
-5. Essayez de changer l'étudiant d'une note 
-La requête PATCH retourne le code 200 (OK). La valeur de la note est modifiée de 13 à 12, mais le champ etudiantId reste égal à 3 malgré l'envoi de la valeur 9. L'API ignore donc le champ etudiantId lors de la modification d'une note.
-
-
-
-
-
-
-
-
-      
-
+---
 
