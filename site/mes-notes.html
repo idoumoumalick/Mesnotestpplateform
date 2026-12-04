@@ -1,49 +1,57 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mes notes</title>
-    <style>
-            table {
-        width:auto;
-        border-collapse:collapse;
-            
-            }
-            footer{
-                align-content: center;
-            }
-    </style>
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mes notes — Mes notes</title>
+    <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <h1>Notes de l'étudiant </h1>
-    <p>Consultez vos notes du semestre.</p>
-    <p>Voici  une liste d'exemple de 3 notes</p>
-    <table border="1px">
-            <tr>
-                    <th>nom</th>
-                    <th>note</th>
-            </tr>
-            <tr>
-                    <td> Idoumou malick </td>
-                    <td>19.75</td>
-                    
-            </tr>
-            <tr>
-                    <td>Aboubecrin sedigh</td>
-                    <td>19.75</td>
-            </tr>
-            <tr>
-                    <td>Saviye mamoun</td>
-                    <td>19.50</td>
-            </tr>
 
-    </table>
-    <footer>   
-        <ul>
-                <li><a href="index.html"> Revenir a la page d'acceuil</a></li> 
-        </ul>
-    </footer> 
+<body>
+
+    <header class="barre">
+        <p class="logo">Mes notes</p>
+
+        <nav>
+            <a href="mes-notes.html">Mes notes</a>
+            <a href="moyenne.html">Ma moyenne</a>
+            <a href="saisie.html">Espace enseignant</a>
+        </nav>
+    </header>
+
+    <main>
+        <h1>Mes notes</h1>
+
+        <p id="message" role="status"></p>
+
+        <section id="cartes">
+
+            <article class="carte">
+                <h2>Mathématiques</h2>
+                <p>15/20</p>
+                <time datetime="2026-11-10">10/11/2026</time>
+            </article>
+
+            <article class="carte">
+                <h2>Informatique</h2>
+                <p>14/20</p>
+                <time datetime="2026-11-10">10/11/2026</time>
+            </article>
+
+            <article class="carte">
+                <h2>Réseaux</h2>
+                <p>12/20</p>
+                <time datetime="2026-11-10">10/11/2026</time>
+            </article>
+
+        </section>
+    </main>
+
+    <footer>
+        FST — Master sécurité — 2026
+    </footer>
+    <script src="js/api.js" defer></script>
+    <script src="js/notes.js" defer></script>
 </body>
 </html>

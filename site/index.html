@@ -1,18 +1,59 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>page de connexion</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mes notes — Connexion</title>
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-    <h1>Mon index</h1>
-    <p>Connecter a notre site</p>
-    <ul>
-        <li><a href="https://fr.wikipedia.org/wiki/Domain_Name_System/">Wikipedia un lien externe</a></li>
-        <li><a href="mes-notes.html">Mes notes</a></li>
-        <li><a href="moyenne.html">Ma moyenne</a></li>
-        <li><a href="saisie.html">Espace enseignant</a></li>
-    </ul>
+
+    <header class="barre">
+        <p class="logo">Mes notes</p>
+
+        <nav>
+            <a href="mes-notes.html">Mes notes</a>
+            <a href="moyenne.html">Ma moyenne</a>
+            <a href="saisie.html">Espace enseignant</a>
+        </nav>
+    </header>
+
+    <main>
+        <h1>Connexion</h1>
+
+        <p id="message" role="status"></p>
+
+        <form id="connexion">
+
+            <label for="email">E-mail</label>
+            <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                autocomplete="username"
+            >
+
+            <label for="mdp">Mot de passe</label>
+            <input
+                id="mdp"
+                name="motDePasse"
+                type="password"
+                required
+                autocomplete="current-password"
+            >
+
+            <button type="submit">Se connecter</button>
+
+        </form>
+    </main>
+
+    <footer>
+        FST — Master sécurité — 2026
+    </footer>
+<script src="js/api.js" defer></script>
+<script src="js/connexion.js" defer></script>
 </body>
 </html>

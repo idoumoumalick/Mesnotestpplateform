@@ -1,15 +1,75 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Saisie des notes</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mes notes — Espace enseignant</title>
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-    <h1>Espace Enseignant</h1>
-    <p>saisie des notes</p>
-    <ul>
-       <li><a href="index.html">Cliqué pour aller a la page d'acceuil</a></li>
-    </ul>
+
+    <header class="barre">
+        <p class="logo">Mes notes</p>
+
+        <nav>
+            <a href="mes-notes.html">Mes notes</a>
+            <a href="moyenne.html">Ma moyenne</a>
+            <a href="saisie.html">Espace enseignant</a>
+        </nav>
+    </header>
+
+    <main>
+        <h1>Espace enseignant</h1>
+
+        <p id="message" role="status"></p>
+
+        <form id="saisie">
+
+            <label for="etudiantId">Étudiant</label>
+
+            <select id="etudiantId" name="etudiantId" required>
+                <option value="">Choisir un étudiant</option>
+            </select>
+
+            <label for="matiereId">Matière</label>
+            <select id="matiereId" name="matiereId" required>
+                <option value="">Choisir une matière</option>
+                <option value="1">Matière 1</option>
+                <option value="2">Matière 2</option>
+                <option value="3">Matière 3</option>
+                <option value="4">Matière 4</option>
+                <option value="5">Matière 5</option>
+            </select>
+
+            <label for="valeur">Note</label>
+            <input
+                id="valeur"
+                name="valeur"
+                type="number"
+                min="0"
+                max="20"
+                step="0.01"
+                required
+            >
+
+            <label for="commentaire">Commentaire</label>
+            <textarea
+                id="commentaire"
+                name="commentaire"
+                maxlength="500"
+            ></textarea>
+
+            <button type="submit">Publier la note</button>
+
+        </form>
+    </main>
+
+    <footer>
+        FST — Master sécurité — 2026
+    </footer>
+    <script src="js/api.js" defer></script>
+    <script src="js/saisie.js" defer></script>
 </body>
 </html>
