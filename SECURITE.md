@@ -221,3 +221,227 @@ Conséquences :
 
 
 
+
+```markdown
+# Séances 5 et 6 — Temps réel, MVC, Java EE
+
+## Temps réel — le jeton dans l'URL
+
+### Risque
+
+`EventSource` ne sait pas envoyer d'en-tête `Authorization`. Le jeton passe donc
+en clair dans l'URL : `GET /api/flux?jeton=…`. Dans les logs de l'API fournie,
+on retrouve la ligne `GET /api/flux?jeton=…`. Avec ce jeton copié, un simple :
+
+```bash
+curl -i http://localhost:3000/api/notes -H "Authorization: Bearer <jeton_copié>"
+```
+
+répond **200** avec les notes de l'étudiant. **Quiconque lit les journaux du
+serveur peut se faire passer pour lui.**
+
+### Endroits où une adresse est enregistrée
+
+- logs du serveur (accès, erreurs, reverse-proxy) ;
+- historique du navigateur ;
+- en-tête `Referer` envoyé aux sites tiers ;
+- caches intermédiaires (proxy, CDN).
+
+### Deux solutions
+
+1. **Cookie `HttpOnly; Secure; SameSite=Strict`** : le navigateur l'envoie
+   automatiquement, le JS ne peut pas le lire (pas de vol par XSS), et il
+   n'apparaît pas dans l'URL.
+2. **Ticket à usage unique** valable quelques secondes : le client demande un
+   ticket court via `Authorization`, puis ouvre le flux avec ce ticket dans
+   l'URL. Même si le ticket fuit, il est déjà expiré.
+
+> Règle : *un secret ne passe jamais dans une URL.*
+
+---
+
+## Injection SQL — notre API Java
+
+### Route concernée
+
+`GET /api/notes?etudiant=…` (`NotesServlet`, avant correction).
+
+### Charges utilisées
+
+- `?etudiant=3 OR 1=1`
+- variante possible : `?etudiant=3 UNION SELECT id,etudiant_id,matiere_id,valeur,commentaire FROM note`
+
+### Ce qu'elles ont révélé
+
+`?etudiant=3 OR 1=1` renvoyait **toutes** les notes de **tous** les étudiants
+(5 notes au lieu de 2 pour l'étudiant 3). Un étudiant pouvait donc lire les
+notes des autres en modifiant l'URL.
+
+La cause : `NotesServlet` construisait la requête par **concaténation**
+
+```java
+String sql = "SELECT … FROM note WHERE etudiant_id = " + etudiant;
+```
+
+La donnée `3 OR 1=1` est alors **interprétée comme du SQL** par le SGBD.
+
+### Correction apportée
+
+1. **`PreparedStatement` + `ps.setInt(1, id)`** au lieu de `Statement` +
+   concaténation : la requête est précompilée, la valeur est passée séparément
+   comme **paramètre** — le SGBD ne la parse jamais comme du SQL.
+2. **Validation de l'entrée** : `Integer.parseInt(...)` → **400** si l'entrée
+   n'est pas un entier.
+3. **SQL rangé dans `NoteDao.parEtudiant(...)`** : `NotesServlet` ne contient
+   plus de SQL (`grep -i "select" NotesServlet.java` → vide).
+
+### Résultats après correction
+
+| Requête | Avant | Après |
+|---|---|---|
+| `?etudiant=3` | 200, 2 notes | 200, 2 notes |
+| `?etudiant=3 OR 1=1` | 200, **5 notes** | **400** `{"message":"etudiant doit être un entier"}` |
+| `?etudiant=abc` | 500 | **400** (idem) |
+
+### Commit de correction
+
+- Message : `Séance 6 : Servlets, JDBC et JSP, injection SQL corrigée`
+- Hash : `<!-- À COMPLÉTER : git log --oneline -1 -->`
+- Étiquette : `v6-servlet`
+
+---
+
+## XSS côté serveur — JSP
+
+### Type d'attaque
+
+**XSS stocké (persistant)** : la charge est enregistrée côté serveur (champ
+`commentaire` d'une note), puis servie à tous les utilisateurs qui consultent
+la page, où elle s'exécute dans leur navigateur.
+
+C'est la **même faille** que celle corrigée à la séance 4 côté front, mais
+cette fois dans la **JSP** de notre API Java.
+
+### Charge utilisée
+
+Publiée via le formulaire `/releve` (POST) :
+
+```html
+<img src=x onerror="document.body.style.background='red'">
+```
+
+### Déroulement
+
+1. Le commentaire est posté via `POST /releve` (formulaire `releve.jsp`).
+2. `ReleveServlet.doPost` le valide (longueur ≤ 500) et `NoteDao.ajouter` le
+   stocke tel quel en base.
+3. Un utilisateur ouvre `/releve?etudiant=3`.
+4. La JSP affiche `${n.commentaire}` **sans échappement** : le navigateur
+   interprète la chaîne comme du **HTML**, la balise `<img>` est créée, son
+   `src` est invalide, `onerror` se déclenche → le fond devient rouge.
+
+### Victime
+
+**Tout utilisateur qui consulte le relevé** — pas seulement celui qui a écrit
+le commentaire. C'est la caractéristique d'un XSS **stocké**.
+
+### Donnée volée
+
+Le cookie de session `JSESSIONID` (l'attaquant peut agir à la place de la
+victime) ou, dans un contexte réel, n'importe quel jeton accessible au JS.
+
+### Correction appliquée
+
+Dans `releve.jsp`, remplacer :
+
+```jsp
+<td>${n.commentaire}</td>
+```
+
+par :
+
+```jsp
+<td><c:out value="${n.commentaire}"/></td>
+```
+
+`<c:out>` **échappe** `<`, `>`, `&`, `"`, `'`. Le commentaire s'affiche comme
+du **texte**, sans exécution. Rechargement de `/releve?etudiant=3` : plus de
+fond rouge, le commentaire apparaît littéralement.
+
+### Pourquoi l'API n'a-t-elle pas à refuser le commentaire ?
+
+Le commentaire est une **donnée texte légitime** : on ne peut pas interdire
+`<` et `>` (validation trop stricte et fragile). La protection se fait **à
+l'affichage**, pas en filtrant l'entrée.
+
+### Défense en profondeur (recommandée)
+
+1. **Échappement à la sortie** (correction principale) : `<c:out>` ou
+   `${fn:escapeXml(...)}` selon le contexte (HTML, attribut, JS, URL).
+2. **Content-Security-Policy (CSP)** côté serveur : interdire les scripts
+   inline et les sources non approuvées.
+3. **Assainissement** (sanitize) uniquement si l'on souhaite autoriser un
+   sous-ensemble de balises HTML — non nécessaire ici.
+
+> Règle d'or : **ne jamais injecter de donnée non fiable directement dans une
+> JSP via `${...}` sans échappement.**
+
+### Commit de correction
+
+- Message : `Séance 6 : Servlets, JDBC et JSP, injection SQL corrigée`
+- Hash : `<!-- À COMPLÉTER : git log --oneline -1 -->`
+- Étiquette : `v6-servlet`
+
+---
+
+## Notre API — reste à faire
+
+### Que fait notre API lorsqu'elle reçoit un appel sans jeton ?
+
+Rien : elle **répond normalement** (200). Les routes `/api/matieres`,
+`/api/notes`, `/releve` ne vérifient **aucun** jeton. N'importe qui peut lire
+les notes de n'importe quel étudiant.
+
+```bash
+curl -i http://localhost:8080/api/notes?etudiant=3
+# → 200, 2 notes, SANS aucun en-tête Authorization
+```
+
+### Comparaison avec l'attaque 1 de l'étape 3 (séance 2)
+
+L'API fournie répond **401** sans jeton :
+
+| Appel | API fournie (séance 2) | Notre API (séance 6) |
+|---|---|---|
+| `GET /api/notes` sans jeton | **401** | **200** ❌ |
+| `GET /api/notes?etudiant=4` avec jeton étudiant 3 | 200, **notes de 3 uniquement** | 200, **notes de 4** ❌ |
+
+### Ce qu'il faudrait faire
+
+Un filtre `@WebFilter("/api/*")` qui :
+
+1. lit l'en-tête `Authorization: Bearer <jeton>` ;
+2. vérifie la signature du JWT (HMAC-SHA256, même clé que l'API fournie) ;
+3. vérifie que `role` autorise la route (`/api/notes` en GET : étudiant OK,
+   mais **seulement ses propres notes** ; POST : enseignant seulement) ;
+4. renvoie **401** si absent/malformé/invalide, **403** si rôle insuffisant.
+
+C'est le travail restant pour aligner notre API sur le contrat de l'API
+fournie.
+
+---
+
+## Synthèse sécurité (séance 5-6)
+
+| Faille | Où | Charge | Correction |
+|---|---|---|---|
+| **Jeton dans l'URL** | `EventSource` (`/api/flux?jeton=…`) | copie du jeton dans les logs serveur | cookie `HttpOnly` + `SameSite`, ou ticket à usage unique |
+| **Injection SQL** | `GET /api/notes?etudiant=…` | `3 OR 1=1` → 5 notes au lieu de 2 | `PreparedStatement` + validation `Integer.parseInt` |
+| **XSS stockée** | `/releve` (JSP) | `<img src=x onerror="document.body.style.background='red'">` | `<c:out value="${n.commentaire}"/>` |
+
+**Défense en profondeur** : CSP côté serveur, cookie `HttpOnly`, filtre
+`@WebFilter("/api/*")` pour l'authentification/autorisation.
+```
+
+
+
