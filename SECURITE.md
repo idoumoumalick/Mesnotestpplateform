@@ -441,7 +441,56 @@ fournie.
 
 **Défense en profondeur** : CSP côté serveur, cookie `HttpOnly`, filtre
 `@WebFilter("/api/*")` pour l'authentification/autorisation.
+
+
+
+
+
+## API Spring (TP 7)
+
+### Ce que le framework protège désormais à notre place
+
+| Menace | Protection apportée par Spring Boot / JPA |
+|---|---|
+| **Injection SQL** | Les paramètres sont **typés** (`Long etudiantId`) → Spring refuse `"3 OR 1=1"` avant d'atteindre la base (`MethodArgumentTypeMismatchException` → 400). Les requêtes JPA utilisent des **paramètres liés** (`:id`, `?`), jamais de concaténation → équivalent de `PreparedStatement`. |
+| **Données invalides** | Bean Validation (`@NotNull`, `@DecimalMin`, `@DecimalMax`, `@Digits`, `@Size`) + `@Valid` sur `@RequestBody` → une note de 25 ou un JSON incomplet est rejeté en **400** avant d'atteindre le service. |
+| **Fuite de stack trace** | `@RestControllerAdvice` (`GestionErreurs`) intercepte toutes les exceptions et renvoie le JSON du contrat `{erreur, message, champs}` **sans trace Java**. |
+| **Accès aux ressources inexistantes** | `NoSuchElementException` → **404** propre (pas de 500). |
+| **JSON mal formé** | `HttpMessageNotReadableException` → **400** propre. |
+| **Paramètre manquant** | `MissingServletRequestParameterException` → **400** propre. |
+| **Matière inconnue** | Exception métier `DonneeInvalide` → **400** propre. |
+| **Transactions** | `@Transactional` sur `corriger()` → commit/rollback automatiques, pas de `setAutoCommit` manuel. |
+
+### Ce qui manque toujours
+
+| Faille | Détail |
+|---|---|
+| **Aucune authentification** | Toutes les routes sont **publiques**. `POST /api/notes` accepte n'importe quelle requête, sans jeton. |
+| **Aucune autorisation** | Pas de distinction étudiant / enseignant / admin. N'importe qui peut publier, corriger ou supprimer une note. |
+| **Pas de HTTPS** | L'API tourne en HTTP clair sur 8081. |
+| **Pas de limitation de débit** | Un attaquant peut spammer `POST /api/notes`. |
+| **Pas de journalisation d'audit** | Aucune trace des créations/modifications/suppressions. |
+| **Pas de CORS configuré** | Si un front web appelle l'API depuis un autre domaine, il sera bloqué (ou pire, on ouvrira `*`). |
+| **Données H2 en mémoire** | Pas de persistance réelle, pas de chiffrement au repos. |
+
+### Preuve : `POST /api/notes` sans jeton
+
+```bash
+curl -i -X POST http://localhost:8081/api/notes \
+  -H "Content-Type: application/json" \
+  -d '{"etudiantId":4,"matiereId":2,"valeur":14.5,"commentaire":"Sans jeton"}'
 ```
+
+**Résultat observé :**
+```
+HTTP/1.1 201
+Location: /api/notes/6
+Content-Type: application/json
+
+{"id":6,"etudiantId":4,"matiereId":2,"valeur":14.5,"commentaire":"Sans jeton"}
+```
+
+→ **201 Created sans aucun jeton** : l'API Spring **n'est pas protégée** par authentification. C'est le principal manque par rapport à un vrai système sécurisé.
 
 
 
