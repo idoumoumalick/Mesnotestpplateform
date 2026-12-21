@@ -377,7 +377,7 @@ git push --tags
 * Tags `v5-site` et `v6-servlet` visibles sur le dépôt distant.
 * `scenario.sh` : zéro erreur.
 
----
+
 
 ## Synthèse sécurité (séance 5-6)
 
@@ -388,6 +388,101 @@ git push --tags
 | **XSS stockée** | `/releve` (JSP) | `<img src=x onerror="document.body.style.background='red'">` | `<c:out value="${n.commentaire}"/>` |
 
 **Reste à faire** : filtre `@WebFilter("/api/*")` qui renvoie **401** sans jeton `Authorization: Bearer …`. Aujourd'hui, notre API répond **200** à tout le monde, contrairement à l'API fournie (attaque 1 de l'étape 3, séance 2).
+
+
+
+
+# TP 7 — Spring Boot et JPA
+
+## 1. Réponses aux questions théoriques du TP
+
+### Étape 0
+1. **Où est le serveur ?** Tomcat est **embarqué** dans l'application via `spring-boot-starter-tomcat` (tiré par `spring-boot-starter-webmvc`). Il est démarré automatiquement par le `main()` de `MesNotesSpringApplication`. Contrairement au TP 6, plus besoin de lancer Jetty séparément.
+2. **Que regroupe `@SpringBootApplication` ?**
+   - `@SpringBootConfiguration` : classe de configuration Spring
+   - `@EnableAutoConfiguration` : active l'auto-configuration (Tomcat, JPA, Jackson…)
+   - `@ComponentScan` : scanne `mr.fst.mesnotes` et sous-paquets pour trouver `@Component`, `@Service`, `@RestController`…
+3. **Chaque ligne de `application.properties` :**
+   - `spring.application.name=mes-notes-spring` → nom de l'application (logs, monitoring)
+   - `server.port=8081` → port HTTP (vs 8080 du TP 6)
+   - `spring.datasource.url=jdbc:h2:mem:mesnotes` → URL JDBC de H2 en mémoire → **remplace la connexion de `Base`**
+   - `spring.jpa.hibernate.ddl-auto=create-drop` → Hibernate crée les tables au démarrage et les supprime à l'arrêt → **remplace le `create table` manuel de `Base`**
+   - `spring.jpa.show-sql=true` → affiche le SQL généré dans les logs
+   - `spring.jpa.defer-datasource-initialization=true` → exécute `data.sql` **après** la création des tables
+
+### Étape 1
+1. **Pourquoi un constructeur `protected` sans argument ?** JPA/Hibernate instancie les entités par **réflexion** (`getDeclaredConstructor().newInstance()`), sans connaître les constructeurs métier. Le constructeur no-arg (au moins `protected`) est requis par la spec JPA. Sans lui → `JpaSystemException: No default constructor for entity` (rencontré en direct pendant le TP).
+2. **D'où viennent `etudiant_id` et `matiere_id` ?** Stratégie de nommage Hibernate : `etudiantId` (camelCase) → `etudiant_id` (snake_case). `@ManyToOne matiere` → colonne `matiere_id` = nom de l'attribut + `_id` de la PK cible.
+3. **Que produit `@ManyToOne` dans la base ?** Une **colonne de clé étrangère** `matiere_id` dans `note`, avec contrainte FK vers `matiere(id)`, et `NOT NULL` car `optional=false`.
+4. **Que deviennent les données au redémarrage ?** Avec `ddl-auto=create-drop` : drop + create à chaque démarrage → **données perdues**, réinsérées par `data.sql`.
+
+### Étape 2
+1. **Qui implémente les interfaces de repository, et quand ?** Spring Data JPA génère un **proxy dynamique** au démarrage (via `JdkDynamicAopProxy` + `SimpleJpaRepository`). Personne n'écrit la classe.
+2. **Que se passe-t-il avec `findByEtudiantIdd` (faute) ?** `PropertyReferenceException: No property 'etudiantIdd' found for type 'Note'` → **échec du démarrage**.
+3. **Différence JPQL vs SQL ?** JPQL parle en **entités et attributs** (`n.matiere.coefficient`), pas en tables/colonnes. Hibernate traduit en SQL avec les jointures nécessaires.
+4. **Le paramètre `:id` est-il exposé à l'injection SQL ?** **Non** : JPQL + `@Param` → requête préparée (binding de paramètre), équivalent de `PreparedStatement` du TP 6.
+
+### Étape 3
+1. **D'où vient l'objet passé au constructeur ?** Du **conteneur Spring** (IoC). C'est l'**injection de dépendances** par constructeur.
+2. **Contrôleur déplacé dans `mr.fst.autre` → que répond la route ?** **404**, car `@ComponentScan` ne scanne que `mr.fst.mesnotes` et sous-paquets. Le contrôleur n'est pas détecté.
+3. **`MatieresServlet` : qu'est-ce qu'on n'a plus eu besoin d'écrire ?** Plus besoin d'écrire : `doGet`, `response.setContentType`, la sérialisation JSON manuelle, la connexion JDBC, le `SELECT`, le mapping `ResultSet → objet`. Tout est pris en charge par Spring MVC + JPA + Jackson.
+
+### Étape 4
+1. **Si on renvoie l'entité `Note` au lieu de `NoteVue` : que devient le JSON ?** Jackson sérialise l'entité complète, y compris `matiere` (objet `Matiere` imbriqué) → JSON plus verbeux, avec des champs non prévus par le contrat, et risque de boucle infinie si relations bidirectionnelles.
+2. **Deux raisons de ne pas renvoyer une entité :**
+   - **Découplage contrat / modèle** : le contrat HTTP ne doit pas dépendre du schéma JPA (un changement d'entité casserait l'API).
+   - **Sécurité / fuite d'information** : l'entité peut exposer des champs sensibles ou des relations internes (ex. `matiere` complète).
+   - (bonus) **Performance** : chargement EAGER de relations inutiles.
+3. **Couches des classes :**
+   - `Matiere`, `Note` → **couche modèle / persistance** (entités JPA)
+   - `MatiereRepository`, `NoteRepository` → **couche accès aux données** (repositories)
+   - `NoteService` → **couche métier** (service)
+   - `MatiereController`, `NoteController` → **couche présentation** (contrôleurs REST)
+   - `NoteVue`, `NouvelleNote`, `Correction`, `Moyenne` → **couche présentation / DTO** (records)
+   - `GestionErreurs` → **couche présentation** (gestion d'erreurs HTTP)
+   - `DonneeInvalide` → **couche métier** (exception)
+
+### Étape 5
+1. **Le PATCH n'appelle jamais `save`. D'où vient l'update ?** De `@Transactional` : à la fin de la méthode, Spring **flush** l'`EntityManager`, qui détecte que `valeur` a changé (dirty checking) et génère l'`UPDATE`. Sans `save()`, la modif est persistée.
+2. **Sans `@Transactional`, que constate-t-on ?** La note est modifiée **en mémoire** mais **pas en base** : le `GET` suivant renvoie l'**ancienne** valeur. L'`EntityManager` est fermé sans flush.
+3. **`{"valeur":12,"etudiantId":9}` sur PATCH /api/notes/1 → l'étudiant change-t-il ?** **Non** : `Correction` ne contient que `Double valeur`, donc `etudiantId` est **ignoré** (Jackson l'accepte mais le record ne le mappe pas). Comme au TP 6 (Q5 étape 4 séance 2), seuls les champs du DTO sont modifiables.
+
+### Étape 6
+1. **Au TP 6, il fallait une requête préparée pour arrêter `3 OR 1=1` : qui l'arrête ici ?** Spring, **avant** d'atteindre la base : le paramètre est typé `Long`, la conversion `"3 OR 1=1" → Long` échoue → `MethodArgumentTypeMismatchException` → 400. La requête SQL n'est jamais exécutée.
+2. **Et si le paramètre était déclaré en `String` ?** Spring l'accepterait tel quel et le passerait à JPA. Mais la requête `findByEtudiantIdOrderById` utilise un **paramètre lié** (`?`), donc **pas d'injection** possible — H2 recevrait la chaîne `"3 OR 1=1"` comme valeur littérale, pas comme SQL. En revanche, si on concaténait la chaîne dans du SQL natif, l'injection serait possible.
+
+### Étape 7
+1. **Combien de requêtes pour 30 notes dans 30 matières (sans `JOIN FETCH`) ?** **31** (1 pour les notes + 30 pour les matières) — c'est le N+1.
+2. **EAGER vs LAZY ?**
+   - **EAGER** : chargé immédiatement avec l'entité (jointure ou select séparé).
+   - **LAZY** : chargé à la demande, au premier accès au getter (proxy).
+3. **Valeurs par défaut :** `@ManyToOne` → **EAGER** ; `@OneToMany` → **LAZY**.
+
+
+
+
+## 2. Tableau comparatif TP 6 (Servlet) vs TP 7 (Spring Boot)
+
+| Tâche | TP 6 — qui s'en occupait ? | TP 7 — qui s'en occupe ? |
+|---|---|---|
+| **Choisir la méthode à appeler** | Nous, à la main : `doGet`/`doPost` dans chaque Servlet, `if (path.equals(...))` | Spring MVC : `@GetMapping`, `@PostMapping`, `@PatchMapping`, `@DeleteMapping` + `@RequestMapping` |
+| **Convertir les paramètres** | Nous : `request.getParameter("etudiant")` + `Long.parseLong(...)` + gestion d'erreur manuelle | Spring : `@RequestParam`, `@PathVariable`, conversion automatique `String → Long`, `MethodArgumentTypeMismatchException` si invalide |
+| **Gérer la connexion** | Nous : `DriverManager.getConnection(...)`, `try/finally close()`, pool maison | Spring Boot : `spring.datasource.url` + HikariCP auto-configuré, injection de `EntityManager`/repositories |
+| **Écrire le SQL** | Nous : `PreparedStatement`, `SELECT ... FROM note WHERE etudiant_id = ?`, mapping `ResultSet → objet` à la main | Hibernate/JPA : génère le SQL depuis les entités (`@Entity`, `@ManyToOne`), `JpaRepository` fournit `findAll`, `findById`, `save`, `deleteById` ; `@Query` JPQL pour les requêtes métier |
+| **Produire le JSON** | Nous : `response.setContentType("application/json")`, concaténation de Strings (risque d'oubli d'échappement) | Jackson : sérialisation automatique des records/objets, `Content-Type: application/json` posé par Spring |
+| **Valider** | Nous : `if (valeur < 0 || valeur > 20) ...`, `if (etudiantId == null) ...` | Bean Validation : `@NotNull`, `@DecimalMin`, `@DecimalMax`, `@Digits`, `@Size` + `@Valid` sur `@RequestBody` |
+| **Gérer la transaction** | Nous : `connection.setAutoCommit(false)`, `commit()`, `rollback()` dans un `try/catch` | Spring : `@Transactional` sur la méthode du service, commit/rollback automatiques |
+
+## 3. Comptage des lignes
+
+```bash
+wc -l api/java/src/main/java/mr/fst/mesnotes/*.java api/spring/src/main/java/mr/fst/mesnotes/*.java
 ```
 
+| API | Fichiers |lignes |
+|---|---|---|
+|  TP 6 —   `api/java/`| 5 | **327** |
+|  TP 7 —   `api/spring/` | 14 | **386**|
+|  **Total** | **19** |  **713** |
 
+**Analyse :** le total est proche (327 vs 386), mais la répartition diffère radicalement. Le TP 6 concentre la logique dans **5 gros fichiers** (Base, MatieresServlet, NoteDao, NotesServlet, ReleveServlet) avec beaucoup de plomberie JDBC/JSON manuelle. Le TP 7 éclate la logique en **14 petits fichiers** (entités, repositories, service, contrôleurs, DTO, gestion d'erreurs), chacun très court et déclaratif. On gagne en lisibilité et en séparation des couches, au prix d'un plus grand nombre de fichiers.

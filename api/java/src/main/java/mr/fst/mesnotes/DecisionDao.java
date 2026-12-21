@@ -38,7 +38,10 @@ public class DecisionDao {
         try {
             c.setAutoCommit(false);
 
+ partie-b
             // Verrouiller la ligne pour éviter deux décisions simultanées
+
+ main
             PreparedStatement lock = c.prepareStatement(
                 "SELECT statut, note_id FROM reclamation WHERE id = ? FOR UPDATE");
             lock.setInt(1, id);
@@ -56,7 +59,10 @@ public class DecisionDao {
                 throw new HttpException(409, "Cette réclamation a déjà été traitée");
             }
 
+
             // Mettre à jour la réclamation
+
+
             PreparedStatement upd = c.prepareStatement(
                 "UPDATE reclamation SET statut = ?, reponse = ? WHERE id = ?");
             upd.setString(1, statut);
@@ -65,7 +71,8 @@ public class DecisionDao {
             upd.executeUpdate();
             upd.close();
 
-            // Mettre à jour la note si acceptée avec nouvelle valeur
+
+  
             if ("acceptee".equals(statut) && nouvelleValeur != null) {
                 PreparedStatement updNote = c.prepareStatement(
                     "UPDATE note SET valeur = ? WHERE id = ?");
@@ -78,7 +85,10 @@ public class DecisionDao {
 
             c.commit();
 
+ partie-b
             // Lire le résultat final
+
+ main
             PreparedStatement sel = c.prepareStatement(
                 "SELECT r.id, r.statut, r.reponse, r.note_id, n.valeur AS valeurNote "
               + "FROM reclamation r JOIN note n ON n.id = r.note_id WHERE r.id = ?");
