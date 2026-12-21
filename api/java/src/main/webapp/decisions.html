@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Décisions — Mes notes</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="barre">
+        <p class="logo">Mes notes</p>
+        <nav>
+            <a href="/decisions.html">Réclamations</a>
+        </nav>
+    </header>
+
+    <main>
+        <h1>Réclamations à traiter</h1>
+
+        <label for="filtreMatiere">Filtrer par matière :</label>
+        <select id="filtreMatiere">
+            <option value="">— Toutes —</option>
+        </select>
+
+        <p id="message" role="alert"></p>
+
+        <div id="cartes"></div>
+    </main>
+
+    <footer><p>Mes notes © 2025</p></footer>
+
+    <script src="/js/modele-decisions.js"></script>
+    <script src="/js/vue-decisions.js"></script>
+    <script src="/js/controleur-decisions.js"></script>
+</body>
+</html>
