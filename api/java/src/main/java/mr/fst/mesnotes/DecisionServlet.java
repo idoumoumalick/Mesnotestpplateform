@@ -49,7 +49,9 @@ public class DecisionServlet extends HttpServlet {
         }
 
         List<String> champs = new ArrayList<>();
-
+ 
+        // statut
+ main
         String statut = null;
         if (!body.has("statut") || body.get("statut").isJsonNull()) {
             champs.add("statut");
@@ -57,6 +59,10 @@ public class DecisionServlet extends HttpServlet {
             statut = body.get("statut").getAsString();
             if (!"acceptee".equals(statut) && !"refusee".equals(statut)) champs.add("statut");
         }
+
+
+        // reponse
+
 
         String reponse = null;
         if (!body.has("reponse") || body.get("reponse").isJsonNull()) {
@@ -66,6 +72,8 @@ public class DecisionServlet extends HttpServlet {
             if (reponse.isEmpty() || reponse.length() > 500) champs.add("reponse");
         }
 
+
+        // nouvelleValeur (facultative)
         Double nouvelleValeur = null;
         if (body.has("nouvelleValeur") && !body.get("nouvelleValeur").isJsonNull()) {
             if (!body.get("nouvelleValeur").getAsJsonPrimitive().isNumber()) {
@@ -73,6 +81,10 @@ public class DecisionServlet extends HttpServlet {
             } else {
                 nouvelleValeur = body.get("nouvelleValeur").getAsDouble();
                 if (nouvelleValeur < 0 || nouvelleValeur > 20) champs.add("nouvelleValeur");
+
+                // nouvelleValeur seulement pour acceptee
+
+
                 if (statut != null && !"acceptee".equals(statut)) champs.add("nouvelleValeur");
             }
         }
