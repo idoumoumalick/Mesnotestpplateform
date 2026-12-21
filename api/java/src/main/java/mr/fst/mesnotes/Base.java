@@ -57,6 +57,24 @@ public class Base implements ServletContextListener {
                     (5, 2, 8.5,  'Absent au TP')
             """);
 
+            st.execute("""
+                CREATE TABLE reclamation (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    note_id INT NOT NULL UNIQUE REFERENCES note(id),
+                    etudiant_id INT NOT NULL,
+                    motif VARCHAR(500) NOT NULL,
+                    statut VARCHAR(10) DEFAULT 'ouverte' NOT NULL,
+                    reponse VARCHAR(500),
+                    deposee_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """);
+
+            st.execute("""
+                INSERT INTO reclamation (note_id, etudiant_id, motif) VALUES
+                    (2, 3, 'L''exercice 3 n''a pas été compté dans le barème, je pense avoir au moins 11.'),
+                    (4, 4, '<img src=x onerror="alert(''XSS'')"> Le barème affiché en cours était différent.')
+            """);
+
             System.out.println("[Base] prête");
 
         } catch (SQLException e) {
